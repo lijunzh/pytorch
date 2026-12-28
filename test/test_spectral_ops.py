@@ -1282,6 +1282,25 @@ class TestFFT(TestCase):
             with self.assertRaisesRegex(RuntimeError, 'stft align_to_window should only be set when center = false'):
                 y = x.stft(10, center=True, return_complex=True, align_to_window=align_to_window)
 
+    @onlyNativeDeviceTypes
+    @skipCPUIfNoFFT
+    @dtypes(torch.double)
+    def test_stft_align_to_window(self, device, dtype):
+        hop_length = 5
+        for length, n_fft, win_length in itertools.product((40, 41, 43), (10, 15, 16), (9, 10)):
+            if win_length > n_fft:
+                continue
+            x = torch.rand(length, device=device, dtype=dtype)
+            window = torch.hann_window(win_length, device=device, dtype=dtype)
+            kwargs = {"hop_length": hop_length, "win_length": win_length, "window": window, "center": False,
+                      "return_complex": True, "align_to_window": True}
+            left = (n_fft - win_length) // 2
+            frames = x.unfold(0, win_length, hop_length) * window
+            frames = torch.nn.functional.pad(frames, (left, n_fft - win_length - left))
+            expected = torch.fft.rfft(frames).T
+            self.assertEqual(torch.stft(x, n_fft, **kwargs), expected)
+            self.assertEqual(torch._refs.stft(x, n_fft, **kwargs), expected)
+
     # stft and istft are currently warning if a window is not provided
     @onlyNativeDeviceTypes
     @skipCPUIfNoFFT

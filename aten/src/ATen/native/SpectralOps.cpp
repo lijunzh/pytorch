@@ -973,7 +973,8 @@ Tensor stft(const Tensor& self, const int64_t n_fft, const std::optional<int64_t
     // Calculate n_frames based on window length, since we are aligning start of window with t = 0.
     n_frames = 1 + (len - win_length) / hop_length;
     // Window-based padding.
-    input = at::pad(input, {(n_fft - win_length) / 2, (n_fft - win_length) / 2}, mode);
+    const auto left = (n_fft - win_length) / 2;
+    input = at::pad(input, {left, n_fft - win_length - left}, mode);
   } else {
     n_frames = 1 + (len - n_fft) / hop_length;
   }

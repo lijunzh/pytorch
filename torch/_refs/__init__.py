@@ -3956,8 +3956,8 @@ def stft(
         window = aten.constant_pad_nd(window, [left, n_fft - win_length_ - left])
 
     if not center and align_to_window:
-        input_pad_amount = (n_fft - win_length_) // 2
-        input = aten.pad(input, [input_pad_amount, input_pad_amount], pad_mode)
+        left = (n_fft - win_length_) // 2
+        input = aten.pad(input, [left, n_fft - win_length_ - left], pad_mode)
 
     input = input.unfold(dimension=-1, size=n_fft, step=hop_length_)
 
