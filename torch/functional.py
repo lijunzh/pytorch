@@ -581,11 +581,12 @@ def stft(
     expression:
 
     .. math::
-        X[\omega, m] = \sum_{k = 0}^{\text{win\_length-1}}%
+        X[\omega, m] = \sum_{k = 0}^{\text{n\_fft} - 1}%
                             \text{window}[k]\ \text{input}[m \times \text{hop\_length} + k]\ %
                             \exp\left(- j \frac{2 \pi \cdot \omega k}{\text{n\_fft}}\right),
 
-    where :math:`m` is the index of the sliding window, and :math:`\omega` is
+    where :math:`\text{window}` has been zero-padded to length :attr:`n_fft` (see below),
+    :math:`m` is the index of the sliding window, and :math:`\omega` is
     the frequency :math:`0 \leq \omega < \text{n\_fft}` for ``onesided=False``,
     or :math:`0 \leq \omega < \lfloor \text{n\_fft} / 2 \rfloor + 1` for ``onesided=True``.
 
@@ -602,7 +603,10 @@ def stft(
       :meth:`torch.hann_window`. If :attr:`window` is ``None`` (default), it is
       treated as if having :math:`1` everywhere in the window. If
       :math:`\text{win\_length} < \text{n\_fft}`, :attr:`window` will be padded on
-      both sides to length :attr:`n_fft` before being applied.
+      both sides to length :attr:`n_fft` before being applied. By default each frame
+      therefore spans :attr:`n_fft` samples of the input, so with ``center=False``
+      the number of frames depends on :attr:`n_fft`, not on :attr:`win_length`.
+      See :attr:`align_to_window` to change this.
 
     * If :attr:`center` is ``True`` (default), :attr:`input` will be padded on
       both sides so that the :math:`t`-th frame is centered at time
@@ -615,7 +619,7 @@ def stft(
 
     * If :attr:`onesided` is ``True`` (default for real input), only values for
       :math:`\omega` in :math:`\left[0, 1, 2, \dots, \left\lfloor
-      \frac{\text{n\_fft}}{2} \right\rfloor + 1\right]` are returned because
+      \frac{\text{n\_fft}}{2} \right\rfloor\right]` are returned because
       the real-to-complex Fourier transform satisfies the conjugate symmetry,
       i.e., :math:`X[m, \omega] = X[m, \text{n\_fft} - \omega]^*`.
       Note if the input or window tensors are complex, then :attr:`onesided`
@@ -673,13 +677,19 @@ def stft(
                Note that calling :func:`torch.view_as_real` on the output will
                recover the deprecated output format.
 
+        align_to_window (bool, optional): can only be set when :attr:`center` is ``False``.
+            If ``True``, the window instead of the zero-padded :attr:`n_fft` frame begins at
+            time :math:`t \times \text{hop\_length}`, and the number of frames does not
+            depend on :attr:`n_fft`. Default: ``None`` (treated as ``False``)
+
     Returns:
         Tensor: A tensor containing the STFT result with shape `(B?, N, T, C?)` where
            - `B?` is an optional batch dimension from the input.
            - `N` is the number of frequency samples, `(n_fft // 2) + 1` for
              `onesided=True`, or otherwise `n_fft`.
            - `T` is the number of frames, `1 + L // hop_length`
-             for `center=True`, or `1 + (L - n_fft) // hop_length` otherwise.
+             for `center=True`, `1 + (L - win_length) // hop_length` for
+             `center=False, align_to_window=True`, or `1 + (L - n_fft) // hop_length` otherwise.
            - `C?` is an optional length-2 dimension of real and imaginary
              components, present when `return_complex=False`.
 
